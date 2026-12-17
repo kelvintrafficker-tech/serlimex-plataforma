@@ -524,3 +524,13 @@ textarea{font:inherit;color:inherit}
 
 .ficha-h>.ficha-acc{flex-direction:row;align-self:flex-start}
 .kpi .val.texto{font-size:21px;line-height:1.25}
+
+/* v0.7: menú de 4 secciones. Pestañas de Dinero, Ajustes al pie y contador en la barra del celular. */
+.subtabs{margin-bottom:16px;width:fit-content;max-width:100%}
+.subtabs a{display:inline-flex;align-items:center;padding:10px 16px;min-height:46px;border-radius:10px;font-weight:700;color:var(--muted);font-size:16px;text-decoration:none}
+.subtabs a[aria-current=page]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+@media(max-width:640px){.subtabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%}.subtabs a{justify-content:center;padding:10px 4px;font-size:15px}}
+.menu a.ajustes{margin-top:12px;border-top:1px solid var(--line);border-radius:0 0 12px 12px;padding-top:16px;color:var(--muted)}
+.menu a.ajustes[aria-current=page]{color:var(--accent);border-radius:12px}
+.tabbar a{position:relative}
+.tabbar .count{position:absolute;top:4px;left:calc(50% + 6px);font-size:12px;line-height:1;background:var(--warn);color:#fff;border-radius:999px;padding:3px 6px}

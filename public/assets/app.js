@@ -116,7 +116,8 @@ const ICON = {
   basura: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   parlante: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
-  flecha: '<path d="M9 6l6 6-6 6"/>'
+  flecha: '<path d="M9 6l6 6-6 6"/>',
+  ajustes: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>'
 };
 ICON.personal = ICON.equipo;
 // Avatar: la foto del usuario si tiene, o sus iniciales.
@@ -138,15 +139,38 @@ const resumenPermisos = p => p.includes('ver_dinero') ? 'Con acceso financiero' 
 /* ---------- secciones según permisos: [id, título, nombre corto] ---------- */
 const verClientes = () => puede('ver_facturas') || puede('ver_dinero') || puede('ver_trabajadores') || puede('documentos_clientes') || puede('gestionar_clientes');
 function vistas() {
-  const v = [['inicio', 'Inicio', 'Inicio']];
+  const v = [['inicio', 'Hoy', 'Hoy']];
   if (puede('ver_dinero')) v.push(['flujo', 'Flujo de caja', 'Caja']);
   if (puede('ver_facturas')) v.push(['cobrar', puede('ver_dinero') ? 'Cuentas por cobrar' : 'Facturación', puede('ver_dinero') ? 'Cobranza' : 'Facturas']);
   if (verClientes()) v.push(['clientes', 'Clientes', 'Clientes']);
-  if (puede('ver_trabajadores') || puede('ver_sueldos') || puede('gestionar_personal')) v.push(['personal', 'Personal', 'Personal']);
+  if (puede('ver_trabajadores') || puede('ver_sueldos') || puede('gestionar_personal')) v.push(['personal', 'Equipo', 'Equipo']);
   if (puede('ver_impuestos')) v.push(['impuestos', 'Impuestos', 'Impuestos']);
   if (puede('usar_asistente')) v.push(['asistente', nombreAsistente(), nombreAsistente()]);
-  if (puede('administrar_usuarios')) v.push(['usuarios', 'Usuarios y permisos', 'Usuarios']);
+  if (puede('administrar_usuarios')) v.push(['usuarios', 'Usuarios y permisos', 'Ajustes']);
   return v;
+}
+/* Menú: 4 secciones (Hoy, Clientes, Equipo, Dinero) y Ajustes aparte. Cada sección agrupa una o más vistas:
+   [id de la sección, título, nombre corto, vistas que agrupa]. Flujo de caja, Cobranza e Impuestos son pestañas de Dinero.
+   Sin acceso financiero, Dinero se llama Facturas, porque esa persona no ve montos. */
+const DINERO = ['flujo', 'cobrar', 'impuestos'];
+function secciones() {
+  const ids = vistas().map(v => v[0]), s = [];
+  const hay = id => ids.includes(id);
+  s.push(['inicio', 'Hoy', 'Hoy', ['inicio']]);
+  if (hay('clientes')) s.push(['clientes', 'Clientes', 'Clientes', ['clientes']]);
+  if (hay('personal')) s.push(['personal', 'Equipo', 'Equipo', ['personal']]);
+  const din = DINERO.filter(hay);
+  if (din.length) s.push([din[0], puede('ver_dinero') ? 'Dinero' : 'Facturas', puede('ver_dinero') ? 'Dinero' : 'Facturas', din]);
+  return s;
+}
+const seccionDe = vista => secciones().find(s => s[3].includes(vista));
+const iconoSeccion = id => DINERO.includes(id) ? 'dinero' : id;
+// Pestañas dentro de una sección que agrupa varias vistas (hoy solo Dinero).
+const NOMBRE_PESTANA = {flujo: () => 'Flujo de caja', cobrar: () => puede('ver_dinero') ? 'Cobranza' : 'Facturación', impuestos: () => 'Impuestos'};
+function pestanas() {
+  const v = (location.hash.slice(1) || 'inicio').split('/')[0], s = seccionDe(v);
+  if (!s || s[3].length < 2) return '';
+  return `<nav class="seg subtabs" aria-label="${esc(s[1])}">${s[3].map(id => `<a href="#${id}"${id === v ? ' aria-current="page"' : ''}>${esc(NOMBRE_PESTANA[id]())}</a>`).join('')}</nav>`;
 }
 
 /* ---------- carga e ingreso ---------- */
@@ -300,15 +324,12 @@ async function salir() {
 /* ---------- navegación ---------- */
 function menu() {
   const pend = porAprobar().length + (puede('aprobar_facturas') ? vencidas().filter(f => !f.recordatorio && f.pospuesto !== D.hoy).length : 0), u = D.usuario, ejemplo = /ejemplo/i.test(D.aviso || '');
-  $('#menu').innerHTML = vistas().map(([id, t]) => `<a href="#${id}" data-v="${id}">${svg(id)}<span>${esc(t)}</span>${id === 'inicio' && pend ? `<span class="count">${pend}</span>` : ''}</a>`).join('');
-  // En el celular: hasta 5 botones abajo. Si hay más secciones, el último es "Más".
-  const orden = ['inicio', 'flujo', 'clientes', 'personal', 'cobrar', 'impuestos', 'asistente', 'usuarios'];
-  const todas = vistas().sort((a, b) => orden.indexOf(a[0]) - orden.indexOf(b[0])), sinUsr = todas.filter(v => v[0] !== 'usuarios');
-  const tabs = sinUsr.length <= 5 ? sinUsr : sinUsr.slice(0, 4), resto = sinUsr.length <= 5 ? [] : todas.filter(v => !tabs.includes(v));
-  menu.resto = resto;
-  $('#tabbar').innerHTML = tabs.map(([id, , c]) => `<a href="#${id}" data-v="${id}">${svg(id)}<span>${esc(c)}</span></a>`).join('') + (resto.length ? `<button type="button" id="tab-mas">${svg('mas')}<span>Más</span></button>` : '');
-  $('#tabbar').style.gridTemplateColumns = `repeat(${tabs.length + (resto.length ? 1 : 0)},minmax(0,1fr))`;
-  if (resto.length) $('#tab-mas').onclick = () => abrir('Más secciones', `<div class="list">${resto.map(([id, t]) => `<a class="row" href="#${id}" data-cerrar><span class="ava cli">${svg(id)}</span><span class="who"><b>${esc(t)}</b></span>${svg('flecha')}</a>`).join('')}</div>`, () => $$('[data-cerrar]').forEach(a => a.onclick = cerrar));
+  const sec = secciones(), cuenta = id => id === 'inicio' && pend ? `<span class="count">${pend}</span>` : '';
+  $('#menu').innerHTML = sec.map(([id, t]) => `<a href="#${id}" data-v="${id}">${svg(iconoSeccion(id))}<span>${esc(t)}</span>${cuenta(id)}</a>`).join('')
+    + (puede('administrar_usuarios') ? `<a href="#usuarios" data-v="usuarios" class="ajustes">${svg('ajustes')}<span>Ajustes</span></a>` : '');
+  // En el celular: las mismas secciones abajo, sin botón "Más". Ajustes queda en el botón de la cuenta, arriba a la derecha.
+  $('#tabbar').innerHTML = sec.map(([id, , c]) => `<a href="#${id}" data-v="${id}">${svg(iconoSeccion(id))}<span>${esc(c)}</span>${cuenta(id)}</a>`).join('');
+  $('#tabbar').style.gridTemplateColumns = `repeat(${sec.length},minmax(0,1fr))`;
   $('.side-foot').innerHTML = `${ejemplo ? '<span class="sample">Datos de ejemplo</span>' : ''}<button class="cuenta" type="button" data-cuenta>${avatar(u)}<span class="who"><b>${esc(u.nombre)}</b><span>${esc(u.rol || '')}</span></span></button>`;
   $('.top').innerHTML = `<span aria-hidden="true"></span><a class="brand" href="#inicio" aria-label="Serlimex, inicio">${LOGO}</a><button class="icon-btn cuenta-btn" type="button" data-cuenta aria-label="Cuenta de ${esc(u.nombre)}">${avatar(u)}</button>`;
   $$('[data-cuenta]').forEach(b => b.onclick = verCuenta);
@@ -318,11 +339,14 @@ function ruta() {
   const ids = [...vistas().map(v => v[0]), 'perfil'];
   let [v, sub] = (location.hash.slice(1) || 'inicio').split('/');
   if (v === 'sueldos' || v === 'equipo') v = 'personal';
-  const vista = ids.includes(v) ? v : 'inicio';
-  $$('[data-v]').forEach(a => { if (a.dataset.v === vista) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  const mas = $('#tab-mas'); if (mas) { if ((menu.resto || []).some(r => r[0] === vista)) mas.setAttribute('aria-current', 'page'); else mas.removeAttribute('aria-current'); }
+  if (v === 'hoy') v = 'inicio';
+  if (v === 'ajustes') v = 'usuarios';
+  if (v === 'dinero') v = DINERO.find(x => ids.includes(x)) || 'inicio';
+  const vista = ids.includes(v) ? v : 'inicio', marcada = seccionDe(vista)?.[0] || vista;
+  if (['hoy', 'ajustes', 'dinero'].includes(location.hash.slice(1).split('/')[0])) history.replaceState(null, '', '#' + vista);
+  $$('[data-v]').forEach(a => { if (a.dataset.v === marcada) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const id = sub ? decodeURIComponent(sub) : '';
-  document.title = (vista === 'perfil' ? 'Mi perfil' : vista === 'clientes' && id ? nombreCliente(id) : vista === 'personal' && id ? ((D.empleados || []).find(e => e.id === id)?.nombre || 'Personal') : vistas().find(x => x[0] === vista)[1]) + ' · Serlimex';
+  document.title = (vista === 'perfil' ? 'Mi perfil' : vista === 'clientes' && id ? nombreCliente(id) : vista === 'personal' && id ? ((D.empleados || []).find(e => e.id === id)?.nombre || 'Equipo') : vistas().find(x => x[0] === vista)[1]) + ' · Serlimex';
   if (vista === 'clientes' && id) fichaCliente(id);
   else if (vista === 'personal' && id) fichaEmpleado(id);
   else ({inicio, flujo, cobrar, clientes, personal, impuestos, asistente, usuarios, perfil})[vista]();
@@ -422,7 +446,7 @@ function filaFactura(f) {
     <span class="who"><b>${esc(nombreCliente(f.cliente))}</b><span>Factura N° ${f.folio} · ${esc(f.glosa)} · ${fLarga(f.emision)}</span></span>
     <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${f.total != null ? `<span class="amt num">${clp(f.total)}</span>` : ''}<span class="chip ${c}">${esc(t)}</span></span></button>`;
 }
-function render(html) { limpiarGraficos(); $('#vista').innerHTML = html; enlazar(); }
+function render(html) { limpiarGraficos(); $('#vista').innerHTML = pestanas() + html; enlazar(); }
 function enlazar(r = document) {
   $$('[data-mov]', r).forEach(b => b.onclick = () => verMovimiento(b.dataset.mov));
   $$('[data-fac]', r).forEach(b => b.onclick = () => verFactura(+b.dataset.fac));
@@ -442,7 +466,7 @@ function enlazar(r = document) {
 function atajos() {
   const a = [];
   if (verClientes() && D.clientes) { const conPend = new Set(pendientes().map(f => f.cliente)).size; a.push(['clientes', 'Clientes', plural(D.clientes.length, 'cliente activo', 'clientes activos'), D.facturas ? (conPend ? conPend + ' con facturas pendientes' : 'Todos al día') : 'Fichas y documentos']); }
-  if (D.empleados) a.push(['personal', 'Personal', plural(D.empleados.length, 'trabajador', 'trabajadores'), puede('ver_sueldos') ? 'Sueldos de ' + mesNombre(D.remuneraciones.periodo).toLowerCase() : 'Cargo y cliente de cada uno']);
+  if (D.empleados) a.push(['personal', 'Equipo', plural(D.empleados.length, 'trabajador', 'trabajadores'), puede('ver_sueldos') ? 'Sueldos de ' + mesNombre(D.remuneraciones.periodo).toLowerCase() : 'Cargo y cliente de cada uno']);
   if (puede('ver_impuestos') && D.f29) a.push(['impuestos', 'Impuestos', 'F29 de noviembre', 'Vence el ' + fLarga(D.f29.vence)]);
   return a.length ? `<div class="grid g3">${a.map(([id, t, l1, l2]) => `<a class="card atajo" href="#${id}"><span class="ico">${svg(id)}</span><span class="txt"><b>${t}</b><span>${esc(l1)}</span><span class="muted">${esc(l2)}</span></span><span class="flecha">${svg('flecha')}</span></a>`).join('')}</div>` : '';
 }
@@ -1000,7 +1024,7 @@ function personal() {
   const lista = E.filter(e => !q || sinTilde(e.nombre + ' ' + e.cargo + ' ' + nombreCliente(e.cliente)).includes(q));
   const b = buscador('p-q', ui.qp, 'Buscar por nombre, cargo o cliente', v => { ui.qp = v; personal(); });
   const agregar = puede('gestionar_personal') ? '<button class="btn primary" type="button" id="p-nuevo">+ Agregar trabajador</button>' : '';
-  let html = encabezado('Personal', 'Equipo', `<div class="btns">${rem && D.remuneraciones ? `<span class="chip info">Sueldos de ${mesNombre(D.remuneraciones.periodo).toLowerCase()}</span>` : ''}${agregar}</div>`);
+  let html = encabezado('Equipo', 'Personal', `<div class="btns">${rem && D.remuneraciones ? `<span class="chip info">Sueldos de ${mesNombre(D.remuneraciones.periodo).toLowerCase()}</span>` : ''}${agregar}</div>`);
   const sinCliente = E.filter(e => !e.cliente).length;
   if (rem) {
     const costo = E.reduce((a, e) => a + n0(e.costo), 0) + n0(D.honorarios?.bruto), liq = E.reduce((a, e) => a + n0(e.liquido), 0);
