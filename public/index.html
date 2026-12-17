@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plataforma Serlimex</title>
+<meta name="claude:search" content="Prototipo de plataforma de gestión para una empresa de aseo, con datos de ejemplo. Muestra el saldo del banco, los ingresos y egresos por categoría, las facturas por cobrar con su atraso, los sueldos con cotizaciones e impuestos, y un asistente para hacer preguntas. Panel limpio y sobrio, primero para celular, parecido a un banco digital para empresas.">
+<meta name="theme-color" content="#37755C">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css?v=11">
+</head>
+<body>
+<div class="shell">
+  <aside class="side" aria-label="Menú principal">
+    <a class="brand" href="#inicio" aria-label="Serlimex, inicio">
+      <img class="logo" src="https://serlimex.cl/wp-content/uploads/2024/03/SERLIMEX-LOGO-PNG-SIN-FONDO.png-optim1.png" alt="Serlimex" onerror="this.remove()">
+      <span class="wordmark">Serlimex</span>
+    </a>
+    <nav class="menu" id="menu"></nav>
+    <div class="side-foot">
+      <span class="sample">Datos de ejemplo</span>
+      <p class="muted small">Banco y SII se conectan en la versión real.</p>
+    </div>
+  </aside>
+
+  <header class="top">
+    <span aria-hidden="true"></span>
+    <a class="brand" href="#inicio" aria-label="Serlimex, inicio">
+      <img class="logo" src="https://serlimex.cl/wp-content/uploads/2024/03/SERLIMEX-LOGO-PNG-SIN-FONDO.png-optim1.png" alt="Serlimex" onerror="this.remove()">
+      <span class="wordmark">Serlimex</span>
+    </a>
+    <span aria-hidden="true"></span>
+  </header>
+
+  <main id="vista" class="main" tabindex="-1" aria-live="polite">
+    <div class="loading" id="cargando">
+      <div class="sk sk-t"></div><div class="sk sk-b"></div>
+      <div class="sk-row"><div class="sk sk-c"></div><div class="sk sk-c"></div><div class="sk sk-c"></div></div>
+      <p class="muted">Cargando la información…</p>
+    </div>
+  </main>
+
+  <nav class="tabbar" id="tabbar" aria-label="Menú"></nav>
+</div>
+
+<div class="veil" id="veil" hidden></div>
+<section class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-t" hidden>
+  <header class="panel-h">
+    <h2 id="panel-t">Detalle</h2>
+    <button class="icon-btn" id="panel-x" type="button" aria-label="Cerrar">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+  <div class="panel-b" id="panel-b"></div>
+</section>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="assets/ejemplo.js?v=11"></script>
+<script src="assets/comunas-rm.js?v=11"></script>
+<script src="assets/app.js?v=11"></script>
+</body>
+</html>
