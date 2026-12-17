@@ -23,6 +23,7 @@ Sin el PHP, la plataforma entra sola en **vista previa**: usa los datos de ejemp
 
 ```bash
 NODE_PATH=$(npm root -g) node tests/humo.mjs
+NODE_PATH=$(npm root -g) node tests/crear.mjs
 ```
 
 Entra con cada usuario de demostración, en computador (1366×860) y en celular (iPhone 13), recorre todas las secciones y falla si aparece un error. Deja capturas en `tests/capturas/`.

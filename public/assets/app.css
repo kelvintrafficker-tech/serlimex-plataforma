@@ -534,3 +534,9 @@ textarea{font:inherit;color:inherit}
 .menu a.ajustes[aria-current=page]{color:var(--accent);border-radius:12px}
 .tabbar a{position:relative}
 .tabbar .count{position:absolute;top:4px;left:calc(50% + 6px);font-size:12px;line-height:1;background:var(--warn);color:#fff;border-radius:999px;padding:3px 6px}
+
+/* v0.8: botón "+ Crear" (arriba del menú lateral y a la izquierda en la barra superior del celular) */
+.menu .crear{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-bottom:12px;min-height:50px;font-size:16px}
+.menu .crear svg{width:22px;height:22px}
+.top .crear-btn{background:var(--accent);color:#fff;border-radius:12px}
+.top .crear-btn svg{width:24px;height:24px}

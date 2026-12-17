@@ -117,6 +117,7 @@ const ICON = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   parlante: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
   flecha: '<path d="M9 6l6 6-6 6"/>',
+  mas_crear: '<path d="M12 5v14M5 12h14"/>',
   ajustes: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>'
 };
 ICON.personal = ICON.equipo;
@@ -171,6 +172,45 @@ function pestanas() {
   const v = (location.hash.slice(1) || 'inicio').split('/')[0], s = seccionDe(v);
   if (!s || s[3].length < 2) return '';
   return `<nav class="seg subtabs" aria-label="${esc(s[1])}">${s[3].map(id => `<a href="#${id}"${id === v ? ' aria-current="page"' : ''}>${esc(NOMBRE_PESTANA[id]())}</a>`).join('')}</nav>`;
+}
+
+/* ---------- Botón "+ Crear": lo que cada persona puede crear desde cualquier pantalla ---------- */
+function opcionesCrear() {
+  const o = [];
+  if (puede('gestionar_clientes')) o.push(['cliente', 'Cliente', 'Una empresa o edificio al que le prestamos servicio', 'clientes', () => formCliente()]);
+  if (puede('gestionar_personal')) o.push(['trabajador', 'Trabajador', 'Una persona que se suma al equipo', 'equipo', () => formEmpleado()]);
+  if (puede('ver_dinero')) o.push(['movimiento', 'Ingreso o gasto', 'Un movimiento que no vino del banco', 'dinero', () => formMovimiento()]);
+  if (puede('documentos_clientes') && D.clientes?.length) o.push(['doc-cliente', 'Documento de un cliente', 'Contrato, orden de compra u otro archivo', 'doc', () => elegirPara('cliente')]);
+  if (puede('ver_sueldos') && D.empleados?.length) o.push(['doc-trabajador', 'Documento de un trabajador', 'Contrato, liquidación o cotizaciones', 'subir', () => elegirPara('trabajador')]);
+  return o;
+}
+function crear() {
+  const o = opcionesCrear();
+  abrir('Crear', `<div class="list">${o.map(([k, t, d, ico]) => `<button class="row" type="button" data-nuevo="${k}"><span class="ava cli">${svg(ico)}</span><span class="who"><b>${esc(t)}</b><span>${esc(d)}</span></span>${svg('flecha')}</button>`).join('')}</div>`,
+    () => $$('[data-nuevo]').forEach(b => b.onclick = () => { cerrar(); o.find(x => x[0] === b.dataset.nuevo)[4](); }));
+}
+// Para subir un documento primero se elige a quién; luego se abre su ficha con el formulario listo.
+function elegirPara(tipo) {
+  const cli = tipo === 'cliente', lista = (cli ? D.clientes : D.empleados).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const filas = l => l.map(x => `<button class="row" type="button" data-para="${esc(x.id)}"><span class="ava">${esc(iniciales(x.nombre))}</span><span class="who"><b>${esc(x.nombre)}</b><span>${esc(cli ? (x.servicio || '') : (x.cargo || ''))}</span></span>${svg('flecha')}</button>`).join('') || vacio('Sin resultados', 'Pruebe con otro nombre.');
+  const enlazarFilas = () => $$('[data-para]').forEach(b => b.onclick = () => irASubir(tipo, b.dataset.para));
+  abrir(cli ? '¿De qué cliente es el documento?' : '¿De qué trabajador es el documento?', `
+    ${lista.length > 6 ? `<label class="field buscar"><span class="sr">Buscar</span><input class="input" id="para-q" type="search" placeholder="Buscar por nombre"></label>` : ''}
+    <div class="list" id="para-l">${filas(lista)}</div>`, () => {
+    enlazarFilas();
+    const q = $('#para-q'); if (!q) return;
+    q.focus();
+    q.oninput = () => { const t = sinTilde(q.value); $('#para-l').innerHTML = filas(lista.filter(x => sinTilde(x.nombre).includes(t))); enlazarFilas(); };
+  });
+}
+function irASubir(tipo, id) {
+  cerrar();
+  const cli = tipo === 'cliente', destino = (cli ? '#clientes/' : '#personal/') + encodeURIComponent(id);
+  if (cli) ui.tabCli = 'documentos'; else ui.tabEmp = 'docs';
+  if (location.hash === destino) ruta(); else location.hash = destino;
+  // Los documentos se cargan aparte: espera a que aparezca el botón "Subir documento" y lo abre.
+  const boton = cli ? '#doc-abrir' : '#dt-abrir';
+  let n = 0; const t = setInterval(() => { const b = $(boton); if (b || ++n > 40) { clearInterval(t); if (b) { b.click(); b.closest('.card, #vista')?.scrollIntoView({block: 'start'}); } } }, 100);
 }
 
 /* ---------- carga e ingreso ---------- */
@@ -324,15 +364,16 @@ async function salir() {
 /* ---------- navegación ---------- */
 function menu() {
   const pend = porAprobar().length + (puede('aprobar_facturas') ? vencidas().filter(f => !f.recordatorio && f.pospuesto !== D.hoy).length : 0), u = D.usuario, ejemplo = /ejemplo/i.test(D.aviso || '');
-  const sec = secciones(), cuenta = id => id === 'inicio' && pend ? `<span class="count">${pend}</span>` : '';
-  $('#menu').innerHTML = sec.map(([id, t]) => `<a href="#${id}" data-v="${id}">${svg(iconoSeccion(id))}<span>${esc(t)}</span>${cuenta(id)}</a>`).join('')
+  const sec = secciones(), cuenta = id => id === 'inicio' && pend ? `<span class="count">${pend}</span>` : '', hayCrear = opcionesCrear().length > 0;
+  $('#menu').innerHTML = (hayCrear ? `<button class="btn primary crear" type="button" data-crear>${svg('mas_crear')}<span>Crear</span></button>` : '') + sec.map(([id, t]) => `<a href="#${id}" data-v="${id}">${svg(iconoSeccion(id))}<span>${esc(t)}</span>${cuenta(id)}</a>`).join('')
     + (puede('administrar_usuarios') ? `<a href="#usuarios" data-v="usuarios" class="ajustes">${svg('ajustes')}<span>Ajustes</span></a>` : '');
   // En el celular: las mismas secciones abajo, sin botón "Más". Ajustes queda en el botón de la cuenta, arriba a la derecha.
   $('#tabbar').innerHTML = sec.map(([id, , c]) => `<a href="#${id}" data-v="${id}">${svg(iconoSeccion(id))}<span>${esc(c)}</span>${cuenta(id)}</a>`).join('');
   $('#tabbar').style.gridTemplateColumns = `repeat(${sec.length},minmax(0,1fr))`;
   $('.side-foot').innerHTML = `${ejemplo ? '<span class="sample">Datos de ejemplo</span>' : ''}<button class="cuenta" type="button" data-cuenta>${avatar(u)}<span class="who"><b>${esc(u.nombre)}</b><span>${esc(u.rol || '')}</span></span></button>`;
-  $('.top').innerHTML = `<span aria-hidden="true"></span><a class="brand" href="#inicio" aria-label="Serlimex, inicio">${LOGO}</a><button class="icon-btn cuenta-btn" type="button" data-cuenta aria-label="Cuenta de ${esc(u.nombre)}">${avatar(u)}</button>`;
+  $('.top').innerHTML = `${hayCrear ? `<button class="icon-btn crear-btn" type="button" data-crear aria-label="Crear">${svg('mas_crear')}</button>` : '<span aria-hidden="true"></span>'}<a class="brand" href="#inicio" aria-label="Serlimex, inicio">${LOGO}</a><button class="icon-btn cuenta-btn" type="button" data-cuenta aria-label="Cuenta de ${esc(u.nombre)}">${avatar(u)}</button>`;
   $$('[data-cuenta]').forEach(b => b.onclick = verCuenta);
+  $$('[data-crear]').forEach(b => b.onclick = crear);
 }
 function ruta() {
   if (!D) return;

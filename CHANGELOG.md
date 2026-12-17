@@ -1,5 +1,16 @@
 # Historial de cambios
 
+## v0.8 (sin publicar)
+
+Segunda mejora del informe: botón **+ Crear** desde cualquier pantalla.
+
+- En el computador va arriba del menú lateral; en el celular, a la izquierda de la barra superior.
+- Muestra solo lo que cada persona puede crear según sus permisos: cliente, trabajador, ingreso o gasto, documento de un cliente y documento de un trabajador.
+- Para un documento, primero se elige el cliente o trabajador (con buscador si hay más de 6) y se abre su ficha con el formulario de subida listo.
+- Quien no puede crear nada no ve el botón.
+- Usa los mismos formularios de antes; no cambian los datos ni los permisos. Interfaz marcada como ?v=13.
+- Nueva prueba automática: tests/crear.mjs.
+
 ## v0.7 (sin publicar)
 
 Primera mejora del informe "Cómo hacer más amigable la Plataforma Serlimex": menú de 4 secciones.
